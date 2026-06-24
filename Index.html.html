@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>แบบ นว./กสศ.01 - แบบขอรับเงินอุดหนุนนักเรียนยากจน</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Sarabun', sans-serif; background: #f4f8fc; color: #1c2833; font-size: 15px; }
+input, select, button { font-family: 'Sarabun', sans-serif; }
+::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: #aed6f1; border-radius: 3px; }
+@media print {
+  body * { visibility: hidden; }
+  #printArea, #printArea * { visibility: visible; }
+  #printArea { position: fixed; top: 0; left: 0; width: 100%; background: white; padding: 15mm; font-size: 11pt; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="printArea" style="display:none"></div>
+
+<script type="text/babel">
+const { useState, useCallback } = React;
+
+const GRADES = ["ป.1","ป.2","ป.3","ป.4","ป.5","ป.6","ม.1","ม.2","ม.3"];
+const FAMILY_STATUS = ["พ่อแม่อยู่ด้วยกัน","พ่อแม่แยกกันอยู่","พ่อแม่หย่าร้าง","พ่อเสียชีวิต/สาบสูญ","แม่เสียชีวิต/สาบสูญ","เสียชีวิตทั้งคู่/สาบสูญ","พ่อ/แม่แต่งใหม่"];
+const RELATIONS = ["ตนเอง","บิดา","มารดา","พี่/น้อง","ปู่/ย่า/ตา/ยาย","อื่นๆ"];
+const EDU_LEVELS = ["ป.1-ป.6","ม.1-ม.3","ม.4-ม.6","ปวช.","ปวส./อนุปริญญา","ปริญญาตรี","สูงกว่า","ไม่ได้เรียน"];
+const GUARDIAN_RELATIONS = ["พ่อ/แม่","ญาติ","อยู่ลำพัง","ผู้อุปการะ/นายจ้าง","ครัวเรือนสถาบัน"];
+const INCOME_FIELDS = [
+  ["i1","ความพิการ"],["i2","โรคเรื้อรัง"],["i3","โครงการเกษตร"],
+  ["i4","ค่าจ้าง/เงินเดือน"],["i5","อาชีพ/กรรม (หักต้นทุน)"],
+  ["i6","ธุรกิจส่วนตัว"],["i7","เบี้ยสูงอายุ/อื่นๆ"]
+];
+
+function blankStudent() {
+  return {
+    id: Date.now(),
+    schoolName:"", schoolYear:"2569", semester:"1", district:"สพม.อดค.1",
+    studentName:"", studentSurname:"", grade:"ป.1",
+    nationalId:"", statusFamily:"พ่อแม่อยู่ด้วยกัน",
+    guardianName:"", guardianSurname:"", guardianRelation:"พ่อ/แม่",
+    guardianOccupation:"", guardianPhone:"", guardianNationalId:"",
+    welfare1:false, welfare2:false,
+    familyCount:"", familyMembers:[],
+  };
+}
+
+function blankMember() {
+  return { id: Date.now()+Math.random(), name:"", relation:"ตนเอง", nationalId:"", edu:"ป.1-ป.6", age:"", i1:"",i2:"",i3:"",i4:"",i5:"",i6:"",i7:"", total:"" };
+}
+
+function calcTotal(m) {
+  const s = ["i1","i2","i3","i4","i5","i6","i7"].reduce((a,k)=>a+(parseFloat(m[k])||0),0);
+  return s > 0 ? String(s) : "";
+}
+
+function printStudent(s) {
+  const fm = s.familyMembers || [];
+  const rows = fm.map((m,i)=>`
+    <tr>
+      <td style="text-align:center">${i+1}</td>
+      <td>${m.name||""}</td>
+      <td>${m.relation||""}</td>
+      <td>${m.nationalId||""}</td>
+      <td>${m.edu||""}</td>
+      <td style="text-align:center">${m.age||""}</td>
+      <td style="text-align:center">${m.i1||""}</td>
+      <td style="text-align:center">${m.i2||""}</td>
+      <td style="text-align:center">${m.i3||""}</td>
+      <td style="text-align:center">${m.i4||""}</td>
+      <td style="text-align:center">${m.i5||""}</td>
+      <td style="text-align:center">${m.i6||""}</td>
+      <td style="text-align:center">${m.i7||""}</td>
+      <td style="text-align:center;font-weight:700">${m.total||""}</td>
+    </tr>`).join("");
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body{font-family:'Sarabun',sans-serif;font-size:11pt;margin:0;padding:12mm 15mm;}
+    h2{text-align:center;font-size:14pt;margin-bottom:2px;}
+    h3{text-align:center;font-size:11pt;font-weight:400;margin-bottom:12px;}
+    .r{display:flex;gap:16px;margin-bottom:6px;flex-wrap:wrap;align-items:baseline;}
+    .lbl{font-weight:700;}
+    .val{border-bottom:1px dotted #555;min-width:100px;display:inline-block;padding-bottom:1px;}
+    table{width:100%;border-collapse:collapse;font-size:8.5pt;margin-top:10px;}
+    th{background:#dce5ef;padding:3px 4px;border:1px solid #888;text-align:center;}
+    td{padding:2px 4px;border:1px solid #bbb;}
+    .corner{float:right;font-size:9pt;border:1px solid #333;padding:2px 8px;}
+    @page{size:A4 landscape;margin:12mm;}
+  </style></head><body>
+  <div class="corner">แบบ นว./กสศ.01 หน้า 1<br>ฉบับปรับปรุง 19 มีนาคม 2568</div>
+  <h2>แบบขอรับเงินอุดหนุนนักเรียนยากจน</h2>
+  <h3>ภาคเรียนที่ ${s.semester||"1"} ปีการศึกษา ${s.schoolYear||""}</h3>
+  <div class="r">
+    <span><span class="lbl">โรงเรียน</span> <span class="val">${s.schoolName||""}</span></span>
+    <span><span class="lbl">สังกัด</span> <span class="val">${s.district||""}</span></span>
+  </div>
+  <p style="font-weight:700;margin:10px 0 4px">1. ข้อมูลนักเรียน</p>
+  <div class="r">
+    <span><span class="lbl">ชื่อนักเรียน</span> <span class="val">${s.studentName||""}</span></span>
+    <span><span class="lbl">นามสกุล</span> <span class="val">${s.studentSurname||""}</span></span>
+    <span><span class="lbl">ชั้น</span> <span class="val">${s.grade||""}</span></span>
+  </div>
+  <div class="r">
+    <span><span class="lbl">เลขประจำตัวประชาชน</span> <span class="val">${(s.nationalId||"").split("").join(" ")}</span></span>
+  </div>
+  <div class="r">
+    <span><span class="lbl">สถานภาพครอบครัว</span> <span class="val">${s.statusFamily||""}</span></span>
+  </div>
+  <div class="r">
+    <span><span class="lbl">ชื่อผู้ปกครอง</span> <span class="val">${s.guardianName||""}</span></span>
+    <span><span class="lbl">นามสกุล</span> <span class="val">${s.guardianSurname||""}</span></span>
+    <span><span class="lbl">ความสัมพันธ์</span> <span class="val">${s.guardianRelation||""}</span></span>
+  </div>
+  <div class="r">
+    <span><span class="lbl">อาชีพ</span> <span class="val">${s.guardianOccupation||""}</span></span>
+    <span><span class="lbl">โทรศัพท์</span> <span class="val">${s.guardianPhone||""}</span></span>
+    <span><span class="lbl">เลขบัตรผู้ปกครอง</span> <span class="val">${(s.guardianNationalId||"").split("").join(" ")}</span></span>
+  </div>
+  ${s.welfare1?`<p>☑ ได้รับสวัสดิการแห่งรัฐ (ทะเบียนคนจน)</p>`:""}
+  ${s.welfare2?`<p>☑ มีความพิการทางร่างกาย/จิตใจ</p>`:""}
+  <p style="font-weight:700;margin:10px 0 4px">2. จำนวนสมาชิกในครัวเรือน รวม <u>&nbsp;${s.familyCount||""}&nbsp;</u> คน</p>
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2">ที่</th>
+        <th rowspan="2">ชื่อ-นามสกุล</th>
+        <th rowspan="2">ความสัมพันธ์</th>
+        <th rowspan="2">เลขบัตรประชาชน</th>
+        <th rowspan="2">การศึกษาสูงสุด</th>
+        <th rowspan="2">อายุ</th>
+        <th colspan="7">รายได้ต่อเดือนแยกตามประเภท (บาท)</th>
+        <th rowspan="2">รวม/เดือน</th>
+      </tr>
+      <tr>
+        <th>ความพิการ</th>
+        <th>โรคเรื้อรัง</th>
+        <th>โครงการเกษตร</th>
+        <th>ค่าจ้าง</th>
+        <th>อาชีพ/กรรม</th>
+        <th>ธุรกิจ</th>
+        <th>เบี้ยสูงอายุ</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div style="margin-top:30px;display:flex;justify-content:space-between;">
+    <div>
+      <p>ลงชื่อ ................................................ ครูผู้เยี่ยมบ้าน</p>
+      <p style="margin-top:4px;padding-left:20px">( ................................................ )</p>
+      <p style="margin-top:4px">วันที่ ........./........./.............</p>
+    </div>
+    <div>
+      <p>ลงชื่อ ................................................ ผู้อำนวยการโรงเรียน</p>
+      <p style="margin-top:4px;padding-left:20px">( ................................................ )</p>
+      <p style="margin-top:4px">วันที่ ........./........./.............</p>
+    </div>
+  </div>
+  </body></html>`;
+
+  const w = window.open("","_blank","width=1000,height=700");
+  if (!w) { alert("กรุณาอนุญาต Pop-up ในบราวเซอร์ก่อนครับ"); return; }
+  w.document.write(html);
+  w.document.close();
+  setTimeout(()=>w.print(), 800);
+}
+
+function Field({label, required, children, style={}}) {
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:3,...style}}>
+      <label style={{fontSize:11,color:"#5d6d7e",fontWeight:600}}>
+        {label}{required&&<span style={{color:"#e74c3c"}}> *</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+const INP = {width:"100%",border:"1.5px solid #dce5ef",borderRadius:8,padding:"8px 10px",fontSize:14,outline:"none",background:"#fff",color:"#1c2833"};
+const SEL = {...INP,cursor:"pointer"};
+const CARD = {background:"#fff",borderRadius:12,padding:20,marginBottom:16,boxShadow:"0 1px 6px rgba(0,0,0,0.08)"};
+const SEC = {fontSize:12,fontWeight:700,color:"#1a5276",textTransform:"uppercase",letterSpacing:.5,marginBottom:14,paddingBottom:8,borderBottom:"2px solid #eaf4fb"};
+const G2 = {display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12};
+const G3 = {display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginBottom:12};
+
+function App() {
+  const [students, setStudents] = useState([]);
+  const [idx, setIdx] = useState(-1);
+
+  const upd = useCallback((fn) => {
+    setStudents(prev => { const n=[...prev]; n[idx]=fn(n[idx]); return n; });
+  }, [idx]);
+
+  const set = f => e => upd(s=>({...s,[f]:e.target.type==="checkbox"?e.target.checked:e.target.value}));
+
+  const addStudent = () => {
+    const s = blankStudent();
+    setStudents(prev=>[...prev,s]);
+    setIdx(prev=>prev+1);
+  };
+
+  const delStudent = () => {
+    const name = students[idx].studentName||"นักเรียนใหม่";
+    if(!window.confirm(`ลบ "${name}" ออกหรือไม่?`)) return;
+    setStudents(prev=>{ const n=[...prev]; n.splice(idx,1); return n; });
+    setIdx(prev=>Math.max(0,prev-1));
+  };
+
+  const addMember = () => upd(s=>({...s,familyMembers:[...s.familyMembers,blankMember()]}));
+  const updMember = (i,f,v) => upd(s=>{
+    const m=[...s.familyMembers];
+    m[i]={...m[i],[f]:v};
+    m[i].total=calcTotal(m[i]);
+    return {...s,familyMembers:m};
+  });
+  const delMember = i => upd(s=>{ const m=[...s.familyMembers]; m.splice(i,1); return {...s,familyMembers:m}; });
+
+  const s = students[idx];
+
+  return (
+    <div style={{fontFamily:"'Sarabun',sans-serif",background:"#f4f8fc",minHeight:"100vh"}}>
+      {/* Header */}
+      <div style={{background:"#1a5276",color:"#fff",padding:"14px 20px",display:"flex",alignItems:"center",gap:12,position:"sticky",top:0,zIndex:100,boxShadow:"0 2px 8px rgba(0,0,0,0.25)"}}>
+        <div style={{width:40,height:40,background:"#fff",borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,color:"#1a5276",fontSize:13,flexShrink:0}}>กสศ</div>
+        <div>
+          <div style={{fontWeight:700,fontSize:16}}>แบบ นว./กสศ.01</div>
+          <div style={{fontSize:12,opacity:.8}}>แบบขอรับเงินอุดหนุนนักเรียนยากจน</div>
+        </div>
+      </div>
+
+      <div style={{maxWidth:720,margin:"0 auto",padding:"20px 16px 80px"}}>
+
+        {/* Student list */}
+        <div style={CARD}>
+          <div style={{fontSize:13,color:"#5d6d7e",marginBottom:10,fontWeight:600}}>รายชื่อนักเรียน ({students.length} คน)</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:12,minHeight:32,alignItems:"center"}}>
+            {students.length===0 && <span style={{color:"#bbb",fontSize:13}}>ยังไม่มีข้อมูล — กด "+ เพิ่มนักเรียนใหม่" ด้านล่าง</span>}
+            {students.map((st,i)=>(
+              <button key={st.id} onClick={()=>setIdx(i)}
+                style={{background:i===idx?"#1a5276":"#eaf4fb",color:i===idx?"#fff":"#2e86c1",border:i===idx?"1.5px solid #1a5276":"1.5px solid #aed6f1",borderRadius:20,padding:"5px 16px",fontSize:13,cursor:"pointer",fontWeight:600,transition:"all .15s"}}>
+                {st.studentName||"ไม่มีชื่อ"}
+              </button>
+            ))}
+          </div>
+          <button onClick={addStudent}
+            style={{background:"#1e8449",color:"#fff",border:"none",borderRadius:8,padding:"9px 18px",fontSize:14,cursor:"pointer",fontWeight:700,boxShadow:"0 2px 8px rgba(30,132,73,.3)"}}>
+            + เพิ่มนักเรียนใหม่
+          </button>
+        </div>
+
+        {/* Empty */}
+        {!s && (
+          <div style={{textAlign:"center",padding:"48px 20px",color:"#aab"}}>
+            <div style={{fontSize:56,marginBottom:14}}>📋</div>
+            <p style={{fontSize:16}}>กด <b>"+ เพิ่มนักเรียนใหม่"</b> เพื่อเริ่มกรอกข้อมูล</p>
+          </div>
+        )}
+
+        {s && <>
+          {/* School */}
+          <div style={CARD}>
+            <div style={SEC}>ข้อมูลโรงเรียน</div>
+            <div style={G2}>
+              <Field label="ชื่อโรงเรียน"><input style={INP} value={s.schoolName} onChange={set("schoolName")} placeholder="เช่น วิเชียรวิทยา"/></Field>
+              <Field label="สังกัด"><input style={INP} value={s.district} onChange={set("district")}/></Field>
+            </div>
+            <div style={G2}>
+              <Field label="ปีการศึกษา"><input style={INP} value={s.schoolYear} onChange={set("schoolYear")}/></Field>
+              <Field label="ภาคเรียน">
+                <select style={SEL} value={s.semester} onChange={set("semester")}>
+                  <option>1</option><option>2</option>
+                </select>
+              </Field>
+            </div>
+          </div>
+
+          {/* Student */}
+          <div style={CARD}>
+            <div style={SEC}>ข้อมูลนักเรียน</div>
+            <div style={G3}>
+              <Field label="ชื่อ" required><input style={INP} value={s.studentName} onChange={set("studentName")} placeholder="เด็กชาย/หญิง ชื่อ"/></Field>
+              <Field label="นามสกุล" required><input style={INP} value={s.studentSurname} onChange={set("studentSurname")}/></Field>
+              <Field label="ชั้น">
+                <select style={SEL} value={s.grade} onChange={set("grade")}>
+                  {GRADES.map(g=><option key={g}>{g}</option>)}
+                </select>
+              </Field>
+            </div>
+            <div style={{marginBottom:12}}>
+              <Field label="เลขประจำตัวประชาชน (13 หลัก ไม่มีขีด)">
+                <input style={INP} value={s.nationalId} onChange={set("nationalId")} maxLength={13} placeholder="1234567890123"/>
+              </Field>
+            </div>
+            <Field label="สถานภาพครอบครัว">
+              <select style={SEL} value={s.statusFamily} onChange={set("statusFamily")}>
+                {FAMILY_STATUS.map(v=><option key={v}>{v}</option>)}
+              </select>
+            </Field>
+          </div>
+
+          {/* Guardian */}
+          <div style={CARD}>
+            <div style={SEC}>ข้อมูลผู้ปกครอง</div>
+            <div style={G2}>
+              <Field label="ชื่อผู้ปกครอง"><input style={INP} value={s.guardianName} onChange={set("guardianName")}/></Field>
+              <Field label="นามสกุล"><input style={INP} value={s.guardianSurname} onChange={set("guardianSurname")}/></Field>
+            </div>
+            <div style={G3}>
+              <Field label="ความสัมพันธ์">
+                <select style={SEL} value={s.guardianRelation} onChange={set("guardianRelation")}>
+                  {GUARDIAN_RELATIONS.map(v=><option key={v}>{v}</option>)}
+                </select>
+              </Field>
+              <Field label="อาชีพ"><input style={INP} value={s.guardianOccupation} onChange={set("guardianOccupation")} placeholder="เกษตรกร"/></Field>
+              <Field label="โทรศัพท์"><input style={INP} value={s.guardianPhone} onChange={set("guardianPhone")} type="tel"/></Field>
+            </div>
+            <Field label="เลขบัตรประชาชนผู้ปกครอง">
+              <input style={INP} value={s.guardianNationalId} onChange={set("guardianNationalId")} maxLength={13}/>
+            </Field>
+          </div>
+
+          {/* Welfare */}
+          <div style={CARD}>
+            <div style={SEC}>สวัสดิการแห่งรัฐ</div>
+            {[["welfare1","ได้รับสวัสดิการแห่งรัฐ (ทะเบียนคนจน)"],["welfare2","มีความพิการทางร่างกาย/จิตใจ"]].map(([k,lbl])=>(
+              <label key={k} style={{display:"flex",alignItems:"center",gap:10,marginBottom:10,cursor:"pointer",fontSize:14}}>
+                <input type="checkbox" checked={s[k]} onChange={set(k)} style={{width:17,height:17,accentColor:"#1a5276"}}/>
+                {lbl}
+              </label>
+            ))}
+          </div>
+
+          {/* Family */}
+          <div style={CARD}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+              <div style={{...SEC,margin:0,padding:0,border:"none"}}>สมาชิกในครัวเรือน</div>
+              <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                <span style={{fontSize:12,color:"#5d6d7e"}}>จำนวน</span>
+                <input type="number" value={s.familyCount} onChange={set("familyCount")}
+                  style={{...INP,width:64,padding:"6px 8px",fontSize:13}}/>
+                <span style={{fontSize:12,color:"#5d6d7e"}}>คน</span>
+                <button onClick={addMember}
+                  style={{background:"#2e86c1",color:"#fff",border:"none",borderRadius:7,padding:"6px 14px",fontSize:12,cursor:"pointer",fontWeight:700}}>
+                  + เพิ่มสมาชิก
+                </button>
+              </div>
+            </div>
+
+            {s.familyMembers.length===0 && (
+              <p style={{textAlign:"center",color:"#bbb",fontSize:13,padding:"16px 0"}}>
+                กด "+ เพิ่มสมาชิก" เพื่อเพิ่มรายชื่อสมาชิกในครัวเรือน
+              </p>
+            )}
+
+            {s.familyMembers.map((m,i)=>(
+              <div key={m.id} style={{background:"#f4f8fc",borderRadius:10,padding:14,marginBottom:12,border:"1.5px solid #dce5ef"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                  <span style={{fontWeight:700,color:"#1a5276",fontSize:13}}>👤 สมาชิกคนที่ {i+1}</span>
+                  <button onClick={()=>delMember(i)}
+                    style={{background:"#c0392b",color:"#fff",border:"none",borderRadius:6,padding:"4px 12px",fontSize:12,cursor:"pointer",fontWeight:600}}>
+                    ลบ
+                  </button>
+                </div>
+                <div style={G3}>
+                  <Field label="ชื่อ-นามสกุล" style={{gridColumn:"span 2"}}>
+                    <input style={INP} value={m.name} onChange={e=>updMember(i,"name",e.target.value)}/>
+                  </Field>
+                  <Field label="อายุ (ปี)">
+                    <input style={INP} type="number" value={m.age} onChange={e=>updMember(i,"age",e.target.value)}/>
+                  </Field>
+                </div>
+                <div style={G3}>
+                  <Field label="ความสัมพันธ์">
+                    <select style={SEL} value={m.relation} onChange={e=>updMember(i,"relation",e.target.value)}>
+                      {RELATIONS.map(r=><option key={r}>{r}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="การศึกษาสูงสุด">
+                    <select style={SEL} value={m.edu} onChange={e=>updMember(i,"edu",e.target.value)}>
+                      {EDU_LEVELS.map(e=><option key={e}>{e}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="เลขบัตรประชาชน">
+                    <input style={INP} value={m.nationalId} onChange={e=>updMember(i,"nationalId",e.target.value)} maxLength={13}/>
+                  </Field>
+                </div>
+                <div style={{fontSize:12,color:"#5d6d7e",fontWeight:700,marginBottom:8,marginTop:4}}>รายได้ต่อเดือน (บาท) — กรอกเฉพาะที่มี</div>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8}}>
+                  {INCOME_FIELDS.map(([k,lbl])=>(
+                    <Field key={k} label={lbl}>
+                      <input style={INP} type="number" value={m[k]} onChange={e=>updMember(i,k,e.target.value)} placeholder="0"/>
+                    </Field>
+                  ))}
+                  <Field label="รวม / เดือน">
+                    <input style={{...INP,background:"#fffde7",fontWeight:700,color:"#1a5276"}} readOnly value={m.total||""}/>
+                  </Field>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Actions */}
+          <div style={{display:"flex",gap:10,marginTop:4}}>
+            <button onClick={()=>printStudent(s)}
+              style={{flex:1,background:"#1a5276",color:"#fff",border:"none",borderRadius:10,padding:"15px 20px",fontSize:15,cursor:"pointer",fontWeight:700,boxShadow:"0 4px 12px rgba(26,82,118,.3)"}}>
+              🖨️ พิมพ์ / บันทึก PDF
+            </button>
+            <button onClick={delStudent}
+              style={{background:"#fff",color:"#c0392b",border:"2px solid #c0392b",borderRadius:10,padding:"13px 18px",fontSize:14,cursor:"pointer",fontWeight:700}}>
+              🗑️ ลบ
+            </button>
+          </div>
+        </>}
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
